@@ -68,8 +68,8 @@ export class ServicioDePagos {
     if (!MEDIOS.includes(datos.medio)) {
       throw new ErrorDePago("MEDIO_INVALIDO", 400, `medio debe ser uno de: ${MEDIOS.join(", ")}`);
     }
-    if (typeof datos.montoCentavos !== "number" || datos.montoCentavos < 0) {
-      throw new ErrorDePago("MONTO_INVALIDO", 400, "montoCentavos debe ser un número positivo");
+    if (!Number.isSafeInteger(datos.montoCentavos) || datos.montoCentavos <= 0) {
+      throw new ErrorDePago("MONTO_INVALIDO", 400, "montoCentavos debe ser un entero positivo");
     }
   }
 }

@@ -24,11 +24,27 @@ describe("crear pago", () => {
     });
   });
 
-  it("rechaza un monto negativo", async () => {
+  it.each<[string, unknown]>([
+    ["cero", 0],
+    ["negativo", -1],
+    ["con decimales", 1500.5],
+    ["menor a un centavo", 0.5],
+    ["un string", "1500"],
+    ["ausente", undefined],
+    ["fuera del rango seguro", Number.MAX_SAFE_INTEGER + 1],
+  ])("rechaza un monto %s sin guardar ni debitar", async (_caso, monto) => {
+    const { servicio, repositorio, procesador } = armarServicio();
+    await expect(
+      servicio.crear(debito({ montoCentavos: monto as number })),
+    ).rejects.toMatchObject({ codigo: "MONTO_INVALIDO", status: 400 });
+    expect(repositorio.todos()).toHaveLength(0);
+    expect(procesador.debitos).toHaveLength(0);
+  });
+
+  it("acepta el monto mínimo de un centavo", async () => {
     const { servicio } = armarServicio();
-    await expect(servicio.crear(debito({ montoCentavos: -1 }))).rejects.toMatchObject({
-      codigo: "MONTO_INVALIDO",
-    });
+    const pago = await servicio.crear(debito({ montoCentavos: 1 }));
+    expect(pago).toMatchObject({ estado: "APROBADO", montoCentavos: 1 });
   });
 });
 

@@ -37,6 +37,12 @@ it("responde 400 si el cuerpo no es JSON", async () => {
   expect(await respuesta.json()).toMatchObject({ codigo: "JSON_INVALIDO" });
 });
 
+it.each([0, 1500.5])("responde 400 MONTO_INVALIDO con monto %p", async (montoCentavos) => {
+  const respuesta = await postear("/pagos", debito({ montoCentavos }));
+  expect(respuesta.status).toBe(400);
+  expect(await respuesta.json()).toMatchObject({ codigo: "MONTO_INVALIDO" });
+});
+
 it("responde 404 en una ruta desconocida", async () => {
   expect((await fetch(`${base}/otra`)).status).toBe(404);
 });
