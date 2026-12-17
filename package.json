@@ -1,0 +1,22 @@
+{
+  "name": "epagos-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servicio de pagos ficticio para la capacitación de Claude Code. No usar en producción.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node dist/server.js",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^20.19.43",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3"
+  }
+}
