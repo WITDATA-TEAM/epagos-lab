@@ -39,7 +39,7 @@ async function enrutar(
 
   const reintento = RUTA_REINTENTOS.exec(pathname);
   if (req.method === "POST" && reintento?.[1]) {
-    return responder(res, 200, await servicio.reintentar(reintento[1]));
+    return responder(res, 200, await servicio.reintentar(reintento[1], String(req.headers["idempotency-key"] ?? "")));
   }
 
   throw new ErrorDePago("RUTA_NO_ENCONTRADA", 404, `${req.method} ${pathname} no existe`);

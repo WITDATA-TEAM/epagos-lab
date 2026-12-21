@@ -46,3 +46,28 @@ it.each([0, 1500.5])("responde 400 MONTO_INVALIDO con monto %p", async (montoCen
 it("responde 404 en una ruta desconocida", async () => {
   expect((await fetch(`${base}/otra`)).status).toBe(404);
 });
+
+it("dos reintentos simultáneos con la misma clave responden igual", async () => {
+  const creado = await postear("/pagos", debito({ montoCentavos: 150097 }));
+  const { id } = (await creado.json()) as { id: string };
+  const headers = { "idempotency-key": "clave-1" };
+
+  const [a, b] = await Promise.all([
+    postear(`/pagos/${id}/reintentos`, undefined, headers),
+    postear(`/pagos/${id}/reintentos`, undefined, headers),
+  ]);
+
+  expect([a.status, b.status]).toEqual([200, 200]);
+  expect(await a.json()).toEqual(await b.json());
+  expect(await (await fetch(`${base}/pagos/${id}`)).json()).toMatchObject({ intentos: 2 });
+});
+
+it("responde 400 CLAVE_IDEMPOTENCIA_REQUERIDA si falta el encabezado", async () => {
+  const creado = await postear("/pagos", debito({ montoCentavos: 150097 }));
+  const { id } = (await creado.json()) as { id: string };
+
+  const respuesta = await postear(`/pagos/${id}/reintentos`);
+
+  expect(respuesta.status).toBe(400);
+  expect(await respuesta.json()).toMatchObject({ codigo: "CLAVE_IDEMPOTENCIA_REQUERIDA" });
+});

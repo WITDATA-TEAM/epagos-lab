@@ -66,13 +66,13 @@ describe("reintentar débito", () => {
     const { servicio } = armarServicio();
     const rechazado = await servicio.crear(debito({ montoCentavos: 150097 }));
     expect(rechazado.estado).toBe("RECHAZADO");
-    expect(await servicio.reintentar(rechazado.id)).toMatchObject({ estado: "APROBADO", intentos: 2 });
+    expect(await servicio.reintentar(rechazado.id, "clave-1")).toMatchObject({ estado: "APROBADO", intentos: 2 });
   });
 
   it("no reintenta un pago aprobado", async () => {
     const { servicio } = armarServicio();
     const aprobado = await servicio.crear(debito());
-    await expect(servicio.reintentar(aprobado.id)).rejects.toMatchObject({
+    await expect(servicio.reintentar(aprobado.id, "clave-1")).rejects.toMatchObject({
       codigo: "PAGO_NO_REINTENTABLE",
       status: 409,
     });
