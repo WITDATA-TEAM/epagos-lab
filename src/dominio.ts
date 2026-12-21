@@ -13,6 +13,8 @@ export interface Pago {
   /** Cantidad de débitos enviados al procesador. */
   intentos: number;
   creadoEn: string;
+  /** Solo en links de pago. Instante ISO 8601 en UTC. */
+  venceEn?: string;
 }
 
 export interface NuevoPago {
