@@ -4,16 +4,19 @@ import { type Procesador, TimeoutDelProcesador } from "./procesador";
 import type { RepositorioDePagos } from "./repositorio";
 
 const MEDIOS: readonly MedioDePago[] = ["qr", "link", "debito_automatico"];
+const MS_POR_HORA = 60 * 60 * 1000;
 
 export class ServicioDePagos {
   constructor(
     private readonly repositorio: RepositorioDePagos,
     private readonly procesador: Procesador,
     private readonly ahora: () => Date = () => new Date(),
+    private readonly vigenciaLinkHoras = 24,
   ) {}
 
   async crear(datos: NuevoPago): Promise<Pago> {
     this.validar(datos);
+    const creado = this.ahora();
     const pago: Pago = {
       id: randomUUID(),
       comercioId: datos.comercioId,
@@ -23,7 +26,10 @@ export class ServicioDePagos {
       moneda: "ARS",
       estado: "PENDIENTE",
       intentos: 0,
-      creadoEn: this.ahora().toISOString(),
+      creadoEn: creado.toISOString(),
+      ...(datos.medio === "link" && {
+        venceEn: new Date(creado.getTime() + this.vigenciaLinkHoras * MS_POR_HORA).toISOString(),
+      }),
     };
     this.repositorio.guardar(pago);
 
