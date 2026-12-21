@@ -14,7 +14,7 @@ Un link de pago deja de poder usarse 24 horas después de creado. Quien consulta
 
 - Los pagos con medio `link` informan `venceEn` al crearse.
 - La consulta devuelve `VENCIDO` si el link sigue `PENDIENTE` y ya pasó `venceEn`.
-- La vigencia es un valor global, por defecto 24 horas.
+- La vigencia es un valor global: un parámetro de `ServicioDePagos` con 24 horas por defecto.
 
 ## 3. Fuera de alcance
 
@@ -23,6 +23,7 @@ Un link de pago deja de poder usarse 24 horas después de creado. Quien consulta
 - Vigencia distinta por comercio o por pago.
 - Bloquear el pago de un link vencido: `epagos-lab` no tiene un endpoint para pagar links.
 - Vencimiento de QR y débito automático.
+- Leer la vigencia de una variable de entorno: queda para otro ticket.
 
 ## 4. Contratos y API
 
@@ -36,11 +37,13 @@ Un link de pago deja de poder usarse 24 horas después de creado. Quien consulta
 
 ## 5. Reglas de negocio
 
-- **RN-1:** `venceEn` = `creadoEn` + vigencia. Vigencia por defecto: 24 horas.
+- **RN-1:** `venceEn` = `creadoEn` + vigencia, contada como tiempo transcurrido. Vigencia por defecto: 24 horas.
 - **RN-2:** Un link está vencido si su estado guardado es `PENDIENTE` y la hora actual es mayor o igual a `venceEn`.
 - **RN-3:** Solo vencen los links en `PENDIENTE`. Un link `APROBADO` o `RECHAZADO` no cambia.
 - **RN-4:** Las fechas se guardan en UTC, en ISO 8601.
 - **RN-5:** La hora actual sale del reloj que recibe el servicio, nunca de `new Date()` directo.
+- **RN-6:** `VENCIDO` se calcula al consultar. No se guarda en el repositorio.
+- **RN-7:** `venceEn` aparece solo en los links, en la respuesta del alta y de la consulta. En QR y débito el campo no existe.
 
 ## 6. Casos borde
 
