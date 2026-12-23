@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ePagos · Tablero de conocimiento</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.5 system-ui,sans-serif;background:#14161b;color:#e4e6eb;padding:32px}
+.w{max-width:1200px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+h1{font-size:26px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8b919e;margin:32px 0 12px}
+.dim{color:#8b919e;font-size:13px}
+a{color:#7aa2f7;text-decoration:none}a:hover{text-decoration:underline}
+.boton{background:#7aa2f7;color:#14161b;padding:10px 18px;border-radius:8px;font-weight:600}
+input{width:100%;margin-top:20px;padding:12px 14px;background:#1c1f26;color:#e4e6eb;border:1px solid #2d313b;border-radius:8px;font:inherit}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+.c,.l{background:#1c1f26;border:1px solid #2d313b;border-radius:10px;padding:14px 16px}
+a.c{color:inherit}a.c:hover{border-color:#7aa2f7;text-decoration:none}
+.n{font-size:30px;font-weight:700}
+.dos{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+.l{max-height:340px;overflow:auto}.l p{padding:7px 0;border-bottom:1px solid #2d313b}
+@media(max-width:800px){.dos{grid-template-columns:1fr}body{padding:16px}}
+</style></head><body><div class="w">
+<header><div><h1>ePagos · Base de conocimiento</h1><div class="dim">Contenido ficticio para capacitación. No describe a ninguna empresa, persona ni norma real.</div></div><a class="boton" href="grafo.html">Abrir el grafo →</a></header>
+<input id="q" type="search" placeholder="Buscar en los nodos: vencimiento, liquidación, claves…" aria-label="Buscar en los nodos">
+<div id="res"></div>
+<h2>IT Governance · reglas de oro</h2><a class="c" style="display:block" href="grafo.html#nodo=it-governance" id="gob"></a>
+<h2>Resumen</h2><div class="g" id="kpi"></div>
+<h2>Equipos</h2><div class="g" id="eq"></div>
+<h2>Preguntas frecuentes</h2><div class="g" id="preg"></div>
+<div class="dos"><div><h2>Preguntas abiertas</h2><div class="l" id="abiertas"></div></div><div><h2>Pendientes y borradores</h2><div class="l" id="pend"></div></div></div>
+<h2>Últimas fuentes</h2><div class="l" id="fuentes"></div>
+</div>
+<script>
+const D=/*DATOS*/null;
+const $=s=>document.querySelector(s),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>n.toLocaleString('es-AR'),plano=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+const liga=n=>`<a href="grafo.html#nodo=${n.id}">${n.id}</a>`;
+const tarjeta=(n,t)=>`<div class="c"><div class="n">${n}</div><div class="dim">${t}</div></div>`;
+const eqs=[...new Set(D.nodos.map(n=>n.equipo))].filter(e=>e!=='gobierno').sort();
+const gob=D.nodos.find(n=>n.id==='it-governance');
+const abiertas=D.nodos.flatMap(n=>n.cuerpo.split('\n').flatMap(l=>{const m=/Abierto(?: P-\d+)?: (.+)/.exec(l);return m?[[n,m[1]]]:[]}));
+const pend=D.nodos.filter(n=>n.estado==='pendiente'||n.estado==='borrador');
+$('#gob').innerHTML=gob.cuerpo.split('\n').filter(l=>/^\d+\. /.test(l)).map(l=>`<div>${esc(l.replace(/ \(\[\[[^\]]+\]\]\)/g,''))}</div>`).join('');
+$('#kpi').innerHTML=tarjeta(num(D.nodos.length+D.fuentes.length),'documentos')+tarjeta(D.nodos.length,'nodos destilados')+tarjeta(D.fuentes.length,'fuentes originales')+tarjeta(eqs.length,'equipos')+tarjeta(pend.length,'pendientes o borradores')+tarjeta(abiertas.length,'preguntas abiertas');
+$('#eq').innerHTML=eqs.map(e=>{const m=D.nodos.filter(n=>n.equipo===e);return `<a class="c" href="grafo.html#equipo=${e}"><b>${e}</b><div class="dim">${m.length} nodos · ${m.filter(n=>pend.includes(n)).length} sin cerrar</div></a>`}).join('');
+$('#preg').innerHTML=D.medidas.filas.map((f,i)=>`<a class="c" href="grafo.html#pregunta=${i}">${esc(f.q)}</a>`).join('');
+$('#abiertas').innerHTML=abiertas.map(([n,t])=>`<p>${esc(t.replace(/\[\[|\]\]/g,''))}<br><span class="dim">${liga(n)} · ${n.equipo}</span></p>`).join('');
+$('#pend').innerHTML=pend.map(n=>`<p>${liga(n)} <span class="dim">${n.estado} · ${n.equipo}</span><br>${esc(n.resumen)}</p>`).join('');
+const fecha=f=>(/(\d{4}-\d\d-\d\d)_/.exec(f.ruta)||[])[1]||'';
+$('#fuentes').innerHTML=D.fuentes.filter(fecha).sort((a,b)=>fecha(b).localeCompare(fecha(a))).slice(0,15).map(f=>{const n=D.nodos.find(x=>x.fuentes.includes(f.ruta));return `<p><span class="dim">${fecha(f)} · ${f.ruta.split('/')[1]}</span> ${esc(f.ruta.split('_').pop().replace('.md',''))} → ${liga(n)}</p>`}).join('');
+$('#q').oninput=e=>{const p=plano(e.target.value).split(/\s+/).filter(x=>x.length>2);const r=p.length?D.nodos.filter(n=>p.every(x=>plano(n.id+' '+n.resumen+' '+n.cuerpo).includes(x))).sort((a,b)=>p.filter(x=>plano(b.id).includes(x)).length-p.filter(x=>plano(a.id).includes(x)).length).slice(0,8):[];$('#res').innerHTML=!p.length?'':`<div class="l" style="margin-top:8px">${r.map(n=>`<p>${liga(n)} <span class="dim">${n.estado}</span><br>${esc(n.resumen)}</p>`).join('')||'<p>Sin resultados</p>'}</div>`};
+</script></body></html>
