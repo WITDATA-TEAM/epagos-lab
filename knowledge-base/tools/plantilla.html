@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ePagos · Base de conocimiento</title>
+<style>
+:root{--bg:#14161b;--panel:#1c1f26;--line:#2d313b;--txt:#e4e6eb;--dim:#8b919e;--acc:#7aa2f7}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--txt);display:grid;grid-template-columns:260px 1fr 350px;height:100vh;overflow:hidden}
+aside{background:var(--panel);overflow:auto;padding:16px;border-right:1px solid var(--line)}
+aside.der{border:0;border-left:1px solid var(--line)}
+h1{font-size:16px}h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:18px 0 8px}h3{font-size:17px;margin-bottom:6px}
+input,select{width:100%;padding:7px 9px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;margin-top:8px}
+button{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 9px;margin-bottom:6px;cursor:pointer;font:inherit}
+button:hover,button.on{border-color:var(--acc)}
+label{display:flex;gap:8px;align-items:center;margin:3px 0;cursor:pointer}label input{width:auto;margin:0}
+.punto{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+canvas{width:100%;height:100%;display:block;cursor:grab;min-width:0}
+main{min-width:0;min-height:0}
+.meta{color:var(--dim);font-size:12px;margin-bottom:10px}
+a{color:var(--acc);cursor:pointer;text-decoration:none}a:hover{text-decoration:underline}
+table{border-collapse:collapse;margin:6px 0}td{border:1px solid var(--line);padding:3px 7px;vertical-align:top}
+code{background:var(--bg);padding:1px 4px;border-radius:4px;font-size:12px;word-break:break-all}
+.md p{margin:5px 0}.md .li{padding-left:14px;text-indent:-10px}
+pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:var(--bg);padding:10px;border-radius:6px}
+.barra{margin:8px 0}.barra div{height:10px;border-radius:5px;background:var(--dim);min-width:2px}.barra.kb div{background:#9ece6a}
+.barra span{font-size:12px;color:var(--dim)}
+.resp{border-left:3px solid #9ece6a;padding-left:10px;margin:10px 0}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 60vh auto;height:auto;overflow:auto}}
+</style></head><body>
+<aside>
+  <h1>ePagos · conocimiento</h1><a href="index.html">← Tablero</a><div class="meta" id="resumen"></div>
+  <input id="buscar" type="search" placeholder="Buscar nodo…">
+  <select id="equipo"></select>
+  <h2>Tipos</h2><div id="tipos"></div>
+  <h2>Cómo lo usa Claude</h2><div id="preguntas"></div>
+</aside>
+<main><canvas id="c"></canvas></main>
+<aside class="der" id="det"></aside>
+<script>
+const D=/*DATOS*/null;
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COL={equipo:'#e0af68',concepto:'#7aa2f7',componente:'#2ac3de',decision:'#bb9af7',incidente:'#f7768e',requisito:'#9ece6a',politica:'#ff9e64',runbook:'#73daca',proceso:'#c0a36e',gobierno:'#ffffff',fuente:'#565f89'};
+const N=D.nodos.map(n=>({...n,k:n.id})).concat(D.fuentes.map(f=>({k:f.ruta,id:f.ruta.split('/').pop().replace('.md',''),tipo:'fuente',...f})));
+const idx=Object.fromEntries(N.map(n=>[n.k,n]));
+const E=[];D.nodos.forEach(n=>{n.enlaces.forEach(e=>e!==n.id&&E.push([idx[n.id],idx[e]]));n.fuentes.forEach(f=>E.push([idx[n.id],idx[f]]))});
+N.forEach((n,i)=>{const a=i*2.4,r=30+9*i;n.x=Math.cos(a)*r;n.y=Math.sin(a)*r;n.vx=n.vy=0;n.g=E.filter(e=>e[0]===n||e[1]===n).length});
+const CENTRO=115,oculto=new Set();const EQ=[...new Set(D.nodos.map(n=>n.equipo))].filter(e=>e!=='gobierno').sort();const GOB=idx['it-governance'];
+D.fuentes.forEach(f=>{const d=D.nodos.find(n=>n.fuentes.includes(f.ruta));idx[f.ruta].grupo=d.equipo});
+N.forEach((n,i)=>{n.grupo=n.grupo||n.equipo;if(n===GOB){n.x=n.y=n.cx=n.cy=0;return}const k=EQ.indexOf(n.grupo),a=k/EQ.length*6.283,R=k<0?230:620;n.cx=k<0?0:Math.cos(a)*R;n.cy=k<0?R:Math.sin(a)*R;n.x=n.cx+Math.cos(i*2.4)*(20+i%17*8);n.y=n.cy+Math.sin(i*2.4)*(20+i%17*8)});
+let recorrido=[],sel=null,activos=null,q='',eq='',zoom=1,ox=0,oy=0,ajustado=false,manual=false;
+const visible=n=>!oculto.has(n.tipo)&&(!eq||n.equipo===eq||(n.tipo==='fuente'&&E.some(e=>e[1]===n&&e[0].equipo===eq)));
+function paso(a){
+  const V=N.filter(visible);
+  for(let i=0;i<V.length;i++)for(let j=i+1;j<V.length;j++){const p=V[i],s=V[j];let dx=p.x-s.x,dy=p.y-s.y,d=dx*dx+dy*dy||1;const f=Math.min(2600/d,9)/Math.sqrt(d);p.vx+=dx*f;p.vy+=dy*f;s.vx-=dx*f;s.vy-=dy*f}
+  E.forEach(([p,s])=>{if(!visible(p)||!visible(s))return;const dx=s.x-p.x,dy=s.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-60)*(eq||p.grupo===s.grupo?.006:.0006)/d;p.vx+=dx*f;p.vy+=dy*f;s.vx-=dx*f;s.vy-=dy*f});
+  V.forEach(n=>{if(n===GOB){n.x=n.y=n.vx=n.vy=0;return}n.vx-=(n.x-(eq?0:n.cx))*.008;n.vy-=(n.y-(eq?0:n.cy))*.008;n.vx*=.82;n.vy*=.82;if(n!==arrastrado){n.x+=n.vx*a;n.y+=n.vy*a}});
+}
+const cv=$('#c'),g=cv.getContext('2d');
+let W=0,H=0,arrastrado=null;
+function medirLienzo(){const r=cv.parentElement.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);if(!manual)encuadrar()}
+function encuadrar(){const V=N.filter(visible);if(!V.length||!W)return;const xs=V.map(n=>n.x),ys=V.map(n=>n.y),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);zoom=Math.min(1.6,(W-70)/(b-a||1),(H-150)/(d-c||1));ox=-(a+b)/2*zoom;oy=-(c+d)/2*zoom+12}
+const radio=n=>n.k==='it-governance'?CENTRO:n.tipo==='fuente'?3.5:5+Math.sqrt(n.g)*2;
+function dibujar(){
+  g.clearRect(0,0,W,H);g.save();g.translate(W/2+ox,H/2+oy);g.scale(zoom,zoom);
+  const vecinos=sel?new Set(E.filter(e=>e.includes(sel)).flat()):null;
+  const luz=n=>activos?activos.has(n.k):q?(n.k+' '+(n.resumen||'')).toLowerCase().includes(q):vecinos?vecinos.has(n)||n===sel:true;
+  E.forEach(([p,s])=>{if(!visible(p)||!visible(s)||((p===GOB||s===GOB)&&!activos&&sel!==GOB))return;const on=(activos||sel||q)&&luz(p)&&luz(s);g.strokeStyle=on?'#7aa2f7':'#333846';g.globalAlpha=(activos||sel||q)&&!on?.15:on||p.grupo===s.grupo?.9:.28;g.lineWidth=(on?1.6:.8)/zoom;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(s.x,s.y);g.stroke()});
+  const central=!eq,apagado=activos||sel||q;
+  if(central){g.globalAlpha=apagado?.15:.85;g.strokeStyle=g.fillStyle='#e4e6eb';g.lineWidth=1.8/zoom;N.filter(n=>n.tipo==='equipo').forEach(n=>{const d=Math.hypot(n.x,n.y)||1,ux=n.x/d,uy=n.y/d,x=ux*CENTRO,y=uy*CENTRO,a=11/zoom;g.beginPath();g.moveTo(n.x-ux*(radio(n)+3),n.y-uy*(radio(n)+3));g.lineTo(x,y);g.stroke();g.beginPath();g.moveTo(x,y);g.lineTo(x+(ux*a-uy*a*.5),y+(uy*a+ux*a*.5));g.lineTo(x+(ux*a+uy*a*.5),y+(uy*a-ux*a*.5));g.fill()})}
+  if(activos&&!eq){g.globalAlpha=1;g.strokeStyle='#9ece6a';g.lineWidth=2.6/zoom;recorrido.forEach(k=>{const n=idx[k],d=Math.hypot(n.x,n.y)||1;g.beginPath();g.moveTo(n.x/d*CENTRO,n.y/d*CENTRO);g.lineTo(n.x,n.y);g.stroke()})}
+  N.filter(n=>visible(n)&&n!==GOB).forEach(n=>{g.globalAlpha=luz(n)?1:.14;g.fillStyle=COL[n.tipo];g.beginPath();g.arc(n.x,n.y,radio(n),0,7);g.fill();
+    if(n===sel||(activos&&activos.has(n.k))){g.strokeStyle='#fff';g.lineWidth=2/zoom;g.stroke()}
+    const foco=sel||activos||q;if(foco?luz(n):n.tipo!=='fuente'&&(n.g>=11||zoom>1.1||eq)){g.fillStyle='#c8ccd6';g.font=`${11/Math.min(1,Math.max(zoom,.6))}px system-ui`;g.textAlign='center';g.fillText(n.id,n.x,n.y+radio(n)+12)}});
+  if(!sel&&!activos&&!q&&!eq){g.globalAlpha=1;g.fillStyle='#8b919e';g.textAlign='center';g.font=`600 ${13/zoom}px system-ui`;EQ.forEach(e=>{const V=N.filter(n=>n.grupo===e&&visible(n));if(V.length)g.fillText(e.toUpperCase(),V.reduce((a,n)=>a+n.x,0)/V.length,Math.min(...V.map(n=>n.y))-14/zoom)})}
+  if(central){g.globalAlpha=apagado&&!(activos&&activos.has('it-governance'))&&sel!==GOB?.3:1;g.fillStyle='#222a3d';g.strokeStyle=sel===GOB?'#fff':'#7aa2f7';g.lineWidth=3/zoom;g.beginPath();g.arc(0,0,CENTRO,0,7);g.fill();g.stroke();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 27px system-ui';g.fillText('IT',0,-18);g.fillText('GOVERNANCE',0,18);g.textBaseline='alphabetic'}
+  g.restore();
+}
+let calor=1;
+function ciclo(){if(calor>.02){paso(Math.min(1,calor*2));calor*=.992;if(!manual)encuadrar()}dibujar();requestAnimationFrame(ciclo)}
+const md=t=>{let h='',tabla=false;t.split('\n').forEach(l=>{if(l.startsWith('|')){if(/^\|[-| ]+\|$/.test(l))return;if(!tabla){h+='<table>';tabla=true}h+='<tr>'+l.slice(1,-1).split('|').map(c=>'<td>'+inl(c)+'</td>').join('')+'</tr>';return}if(tabla){h+='</table>';tabla=false}const li=/^(-|\d+\.) /.exec(l);h+=li?`<p class="li">${li[1]==='-'?'•':li[1]} ${inl(l.slice(li[0].length))}</p>`:`<p>${inl(l)}</p>`});return h+(tabla?'</table>':'')};
+const inl=s=>esc(s).replace(/\[\[([a-z0-9-]+)\]\]/g,'<a data-k="$1">$1</a>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');
+const punto=t=>`<span class="punto" style="background:${COL[t]}"></span>`;
+const M=D.medidas, num=n=>n.toLocaleString('es-AR');
+function ver(n){
+  sel=n;activos=null;if(n===GOB&&!manual)calor=.02;document.querySelectorAll('#preguntas button').forEach(b=>b.classList.remove('on'));
+  const det=$('#det');
+  if(!n){det.innerHTML=`<h3>Cómo leer esto</h3><div class="md"><p>Cada punto de color es un <b>nodo destilado</b>. Los puntos grises son las <b>fuentes originales</b> (reuniones, RFC, PRD, políticas, correos, chat).</p><p>En el centro, <b>IT Governance</b>: guarda las reglas de oro (la <i>constitution</i>) y todos los equipos reportan a él. Hacé clic para verlas.</p><p>Hacé clic en un nodo, o elegí una pregunta a la izquierda para ver qué lee Claude y cuánto cuesta.</p><p>Todo el contenido es <b>ficticio</b>.</p></div>`;return}
+  if(n.tipo==='fuente'){const usan=D.nodos.filter(x=>x.fuentes.includes(n.k));det.innerHTML=`<h3>${esc(n.id)}</h3><div class="meta">fuente original · ~${num(n.tokens)} tokens</div><h2>Destilada en</h2>${usan.map(x=>`<p><a data-k="${x.id}">${x.id}</a></p>`).join('')}<h2>Texto completo</h2><pre>${esc(n.texto)}</pre>`}
+  else{const atras=D.nodos.filter(x=>x.enlaces.includes(n.k)&&x.id!==n.k);det.innerHTML=`<h3>${n.id}</h3><div class="meta">${punto(n.tipo)} ${n.tipo} · ${n.equipo} · ${n.estado} · ~${num(n.tokens)} tokens</div><p><b>${esc(n.resumen)}</b></p><div class="md">${md(n.cuerpo)}</div>${n===GOB?`<h2>Equipos de la organización</h2>${EQ.map(e=>`<p><a data-eq="${e}">${e}</a> <span class="meta">${D.nodos.filter(x=>x.equipo===e).length} nodos</span></p>`).join('')}`:''}<h2>Fuentes</h2>${n.fuentes.map(f=>`<p><a data-k="${f}">${f.replace('fuentes/','')}</a> <span class="meta">~${num(idx[f].tokens)}</span></p>`).join('')}<h2>Lo enlazan</h2>${atras.map(x=>`<p><a data-k="${x.id}">${x.id}</a></p>`).join('')||'<p class="meta">nadie</p>'}`}
+  det.scrollTop=0;
+}
+function preguntar(i,b){
+  const f=M.filas[i];sel=null;q='';$('#buscar').value='';activos=new Set(['it-governance',...f.nodos,...f.fuentes]);recorrido=f.nodos;
+  document.querySelectorAll('#preguntas button').forEach(x=>x.classList.toggle('on',x===b));
+  const barra=(t,v,c='')=>`<div class="barra ${c}"><span>${t}: <b>~${num(v)}</b> tokens</span><div style="width:${100*v/f.todo}%"></div></div>`;
+  $('#det').innerHTML=`<h3>${esc(f.q)}</h3><div class="resp">${esc(f.r)}</div><h2>Recorrido</h2><p class="meta">Siempre empieza en <a data-k="it-governance">IT Governance</a>: las reglas de oro se aplican a toda pregunta.</p><p class="li">1. <code>CLAUDE.md</code> + <code>INDEX.md</code> + reglas de oro (~${num(M.base)})</p>${f.nodos.map((k,j)=>`<p>${j+2}. <a data-k="${k}">${k}</a> <span class="meta">~${num(idx[k].tokens)}</span></p>`).join('')}<h2>Costo de contexto</h2>${barra('Con la base',f.kb,'kb')}${barra('Leyendo solo las fuentes relevantes',f.relevantes)}${barra('Leyendo todas las fuentes',f.todo)}<p class="meta">Estimación: caracteres / 4. No incluye el prompt de sistema ni la respuesta. Recorrido y respuesta preparados de antemano para la demo. Las fuentes son ficticias y la mayoría salen de plantillas. Sin índice, Claude no sabe de antemano cuáles son las relevantes.</p><h2>Respaldo (no se lee)</h2>${f.fuentes.map(k=>`<p><a data-k="${k}">${k.replace('fuentes/','')}</a></p>`).join('')}`;
+}
+$('#resumen').textContent=`${D.nodos.length} nodos · ${D.fuentes.length} fuentes · datos ficticios`;
+$('#equipo').innerHTML='<option value="">Todos los equipos</option>'+EQ.map(e=>`<option>${e}</option>`).join('');
+$('#tipos').innerHTML=Object.keys(COL).map(t=>`<label><input type="checkbox" checked value="${t}">${punto(t)}${t}</label>`).join('');
+M.filas.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.q;b.onclick=()=>preguntar(i,b);$('#preguntas').append(b)});
+$('#tipos').onchange=e=>{e.target.checked?oculto.delete(e.target.value):oculto.add(e.target.value);calor=.6;manual=false};
+$('#equipo').onchange=e=>{eq=e.target.value;calor=.6;manual=false};
+$('#buscar').oninput=e=>{q=e.target.value.toLowerCase();ver(null)};
+document.addEventListener('click',e=>{const q2=e.target.dataset&&e.target.dataset.eq;if(q2){eq=q2;$('#equipo').value=q2;ver(null);calor=.6;manual=false}const k=e.target.dataset&&e.target.dataset.k;if(k&&idx[k])ver(idx[k])});
+const mundo=e=>[(e.offsetX-W/2-ox)/zoom,(e.offsetY-H/2-oy)/zoom];
+let ini=null;
+cv.onpointerdown=e=>{const[x,y]=mundo(e);arrastrado=N.filter(visible).find(n=>Math.hypot(n.x-x,n.y-y)<radio(n)+5)||null;ini={x:e.clientX,y:e.clientY,ox,oy,movido:false};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!ini)return;const dx=e.clientX-ini.x,dy=e.clientY-ini.y;if(Math.hypot(dx,dy)>3)ini.movido=true;if(!ini.movido)return;manual=true;if(arrastrado){[arrastrado.x,arrastrado.y]=mundo(e);calor=Math.max(calor,.3)}else{ox=ini.ox+dx;oy=ini.oy+dy}};
+cv.onpointerup=()=>{if(ini&&!ini.movido)ver(arrastrado);ini=null;arrastrado=null};
+cv.onwheel=e=>{e.preventDefault();manual=true;const[x,y]=mundo(e),z=Math.min(4,Math.max(.25,zoom*(e.deltaY<0?1.1:.9)));ox-=x*(z-zoom);oy-=y*(z-zoom);zoom=z};
+for(let i=0;i<300;i++)paso(1);calor=.3;
+const H0=new URLSearchParams(location.hash.slice(1));
+if(H0.get('equipo')){eq=H0.get('equipo');$('#equipo').value=eq;for(let i=0;i<300;i++)paso(1)}
+new ResizeObserver(medirLienzo).observe(cv.parentElement);medirLienzo();ver(null);if(H0.get('nodo')&&idx[H0.get('nodo')])ver(idx[H0.get('nodo')]);if(H0.get('pregunta'))document.querySelectorAll('#preguntas button')[+H0.get('pregunta')]?.click();ciclo();
+</script></body></html>

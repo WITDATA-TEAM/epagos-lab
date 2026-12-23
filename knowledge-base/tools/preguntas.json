@@ -1,0 +1,10 @@
+[
+ {"q":"¿Cuánto dura un link de pago de $800.000?","nodos":["vencimiento-links"],"r":"Máximo 48 h, sin extensión (correo de Compliance 12/12). El PRD decía 7 días y el comité 72 h: ambos quedaron superados."},
+ {"q":"Un comercio dice que le cobraron dos veces. ¿Qué hago?","nodos":["reclamo-doble-cobro","pol-datos"],"r":"Pedir el id del pago, mirar intentos y estado, avisar a Compliance el mismo día y pasar a Operaciones."},
+ {"q":"¿Por qué la Idempotency-Key es obligatoria?","nodos":["idempotencia-reintentos","incidente-doble-cobro"],"r":"Por el incidente de doble cobro: quien hace doble clic no mandaría una clave opcional. Reemplaza al RFC-002."},
+ {"q":"¿Puede el comercio poner el DNI del cliente en referencia?","nodos":["pol-datos"],"r":"No. referencia no puede llevar datos personales."},
+ {"q":"¿La conciliación puede actualizar estados sola?","nodos":["conciliacion","resultado-desconocido"],"r":"No. Confirma una persona de Operaciones y queda registro."},
+ {"q":"¿Qué falta aprobar para sacar devoluciones?","nodos":["devoluciones","equipo-compliance"],"r":"El plazo de 30 días no está validado por Compliance, y el PRD sigue en borrador."},
+ {"q":"¿Cuándo se le liquida a un comercio un pago por link?","nodos":["liquidacion-comercios"],"r":"En 2 días hábiles, solo si está APROBADO. Antes eran 5."},
+ {"q":"Se expuso una clave. ¿Qué hago?","nodos":["gestion-secretos","respuesta-incidentes"],"r":"Revocarla el mismo día, contener, avisar a Compliance y documentar sin borrar evidencia."}
+]
